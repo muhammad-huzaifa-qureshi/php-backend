@@ -104,8 +104,15 @@ Verify in Postman on Windows: `GET http://localhost:8000/health`
 
 ## Run with Docker Compose
 
-Requires Docker Desktop / Docker Engine with Compose plugin:
+Start **Docker Desktop** first (wait until it shows **Engine running**), then run:
 
+**Windows CMD:**
+```cmd
+copy .env.example .env
+docker compose up -d --build
+```
+
+**WSL / Linux / macOS:**
 ```bash
 cp .env.example .env
 docker compose up -d --build
