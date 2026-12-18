@@ -1,0 +1,46 @@
+services:
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    image: t20-predictor-ml:v1.0.0
+    container_name: t20-ml-service
+    environment:
+      - PORT=${ML_SERVICE_PORT:-5001}
+    expose:
+      - "5001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - t20_net
+
+  backend-php:
+    build:
+      context: ./backend-php
+      dockerfile: Dockerfile
+    image: t20-predictor-php:v1.0.0
+    container_name: t20-php-backend
+    ports:
+      - "${PHP_PORT:-8000}:8000"
+    environment:
+      - ML_SERVICE_URL=http://ml-service:5001
+      - DB_PATH=/app/storage/app.sqlite
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
+      - APP_ENV=${APP_ENV:-production}
+    volumes:
+      - php_storage:/app/storage
+    depends_on:
+      ml-service:
+        condition: service_healthy
+    networks:
+      - t20_net
+
+volumes:
+  php_storage:
+
+networks:
+  t20_net:
+    driver: bridge

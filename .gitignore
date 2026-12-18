@@ -1,0 +1,16 @@
+# Read-only reference project & assignment PDF
+t20-predictor/
+*.pdf
+
+# PHP / Composer / PHPUnit
+backend-php/vendor/
+backend-php/storage/*.sqlite
+backend-php/.phpunit.cache/
+
+# Python / Flask
+ml-service/venv/
+ml-service/__pycache__/
+ml-service/.pytest_cache/
+
+# Environment
+.env

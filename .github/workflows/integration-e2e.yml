@@ -1,0 +1,81 @@
+name: Integration E2E Quality Gate
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+jobs:
+  e2e-docker-compose:
+    name: Docker Compose Full-Stack E2E
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create .env from template
+        run: cp .env.example .env
+
+      - name: Build and start services
+        run: docker compose up -d --build
+
+      - name: Wait for PHP API & ML service health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health | grep -q '"ml_service":"ok"\|"ml_service": "ok"'; then
+              echo "Services are healthy!"
+              curl -s http://127.0.0.1:8000/health
+              exit 0
+            fi
+            echo "Waiting for services... ($i/30)"
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Run E2E API assertions
+        run: |
+          set -e
+          echo "1. Check model catalog"
+          curl -sf http://127.0.0.1:8000/api/models | grep -q '"win"'
+
+          echo "2. Register user & extract Bearer token"
+          REG_JSON=$(curl -sf -X POST http://127.0.0.1:8000/api/auth/register \
+            -H "Content-Type: application/json" \
+            -d '{"name":"CI User","email":"ci@example.com","password":"password123"}')
+          TOKEN=$(echo "$REG_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['token'])")
+
+          echo "3. Test batting prediction"
+          curl -sf -X POST http://127.0.0.1:8000/predict/batting \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"balls":20,"fours":3,"sixes":2,"strike_rate":150}' | grep -q '"unit": "runs"'
+
+          echo "4. Test bowling prediction"
+          curl -sf -X POST http://127.0.0.1:8000/predict/bowling \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"fours":3,"sixes":1,"balls":24,"economy":8}' | grep -q '"unit": "runs"'
+
+          echo "5. Test win probability prediction"
+          curl -sf -X POST http://127.0.0.1:8000/predict/win \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"target":180,"score":95,"wickets":2,"balls_bowled":66}' | grep -q '"unit": "%"'
+
+          echo "6. Verify saved prediction records"
+          curl -sf -H "Authorization: Bearer $TOKEN" \
+            "http://127.0.0.1:8000/api/predictions?mine=true" | grep -q '"count": 3'
+
+          echo "7. Verify validation rejects score >= target with 400"
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8000/predict/win \
+            -H "Content-Type: application/json" \
+            -d '{"target":180,"score":180,"wickets":2,"balls_bowled":66}')
+          test "$STATUS" -eq 400
+
+      - name: Tear down containers
+        if: always()
+        run: docker compose down -v

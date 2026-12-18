@@ -1,0 +1,1 @@
+{"version":2,"defects":[],"times":{"Tests\\ApiTest::testHealthEndpoint":0.008,"Tests\\ApiTest::testModelCatalogEndpoint":0,"Tests\\ApiTest::testRegisterLoginMeAndLogoutFlow":0.773,"Tests\\ApiTest::testPredictEndpointsAndRecordPersistence":0.382,"Tests\\ApiTest::testValidationErrors":0}}
